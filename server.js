@@ -96,14 +96,31 @@ function createApp({
    * trusted proxies the real client is N entries from the right. Entries further left were sent
    * by the visitor and can be faked, so they're ignored (otherwise bans could be dodged).
    */
-  function clientIp(socket) {
+  function ipFrom(headers, address) {
     if (proxyHops) {
-      const fwd = socket.handshake.headers['x-forwarded-for'];
+      const fwd = headers['x-forwarded-for'];
       const list = typeof fwd === 'string' ? fwd.split(',').map((s) => s.trim()).filter(Boolean) : [];
       if (list.length) return list[Math.max(0, list.length - proxyHops)];
     }
-    return socket.handshake.address || 'unknown';
+    return address || 'unknown';
   }
+  const clientIp = (socket) => ipFrom(socket.handshake.headers, socket.handshake.address);
+
+  // TEMPORARY: shows a visitor only their own address, so we can confirm how many proxies the
+  // host puts in front of the app. Remove once TRUST_PROXY is confirmed.
+  function ipReport(headers, address) {
+    const fwd = headers['x-forwarded-for'];
+    return {
+      hops: proxyHops,
+      chosen: ipFrom(headers, address),
+      forwardedFor: typeof fwd === 'string' ? fwd.split(',').map((s) => s.trim()) : [],
+      cfConnectingIp: headers['cf-connecting-ip'] || null,
+      trueClientIp: headers['true-client-ip'] || null,
+      xRealIp: headers['x-real-ip'] || null,
+      remote: address || null,
+    };
+  }
+  app.get('/__ip-check', (req, res) => res.set('Cache-Control', 'no-store').json(ipReport(req.headers, req.socket.remoteAddress)));
 
   const hashIp = (ip) => crypto.createHash('sha256').update(ipSalt + ip).digest('hex').slice(0, 16);
 
@@ -377,6 +394,11 @@ function createApp({
       endChat(socket);
       waiting.delete(socket.id); // a repeat request goes to the back of the line
       matchOrWait(socket);
+    });
+
+    // TEMPORARY: same check over the chat connection itself. Remove with /__ip-check.
+    socket.on('ip_check', (cb) => {
+      if (typeof cb === 'function') cb(ipReport(socket.handshake.headers, socket.handshake.address));
     });
 
     socket.on('leave', () => {
