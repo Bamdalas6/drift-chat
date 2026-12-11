@@ -1,0 +1,18 @@
+[
+  { "id": "fox", "emoji": "🦊", "label": "Fox", "hue": 195 },
+  { "id": "panda", "emoji": "🐼", "label": "Panda", "hue": 140 },
+  { "id": "tiger", "emoji": "🐯", "label": "Tiger", "hue": 265 },
+  { "id": "koala", "emoji": "🐨", "label": "Koala", "hue": 28 },
+  { "id": "frog", "emoji": "🐸", "label": "Frog", "hue": 330 },
+  { "id": "lion", "emoji": "🦁", "label": "Lion", "hue": 205 },
+  { "id": "monkey", "emoji": "🐵", "label": "Monkey", "hue": 170 },
+  { "id": "rabbit", "emoji": "🐰", "label": "Rabbit", "hue": 50 },
+  { "id": "bear", "emoji": "🐻", "label": "Bear", "hue": 225 },
+  { "id": "penguin", "emoji": "🐧", "label": "Penguin", "hue": 14 },
+  { "id": "owl", "emoji": "🦉", "label": "Owl", "hue": 155 },
+  { "id": "octopus", "emoji": "🐙", "label": "Octopus", "hue": 185 },
+  { "id": "unicorn", "emoji": "🦄", "label": "Unicorn", "hue": 300 },
+  { "id": "dragon", "emoji": "🐲", "label": "Dragon", "hue": 40 },
+  { "id": "alien", "emoji": "👽", "label": "Alien", "hue": 280 },
+  { "id": "robot", "emoji": "🤖", "label": "Robot", "hue": 350 }
+]

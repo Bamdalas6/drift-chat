@@ -1,0 +1,17 @@
+# Render Blueprint: in Render, choose New → Blueprint and pick this repository.
+# Docs: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: drift-chat
+    runtime: node
+    plan: free # sleeps after 15 min with no visitors; upgrade for always-on
+    region: frankfurt # closest to Africa and Europe; oregon, ohio, virginia and singapore also exist
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true # redeploys every time you push to GitHub
+    envVars:
+      - key: TRUST_PROXY
+        value: "1" # Render puts one proxy in front of the app
+      - key: IP_SALT
+        generateValue: true # random secret, created once by Render
