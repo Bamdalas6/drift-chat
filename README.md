@@ -46,7 +46,8 @@ Open http://localhost:3000 in two browser tabs (or on two devices on the same ne
 | Variable | Default | Use |
 | --- | --- | --- |
 | `PORT` | `3000` | Port to listen on |
-| `TRUST_PROXY` | `0` | How many proxies sit in front of the server. Use `1` on Render, Railway or behind Nginx. The server then reads the visitor's IP from the address that proxy added, so faked `X-Forwarded-For` headers can't dodge bans. With `0` behind a proxy, everyone looks like the same IP and one ban hits everyone. |
+| `CLIENT_IP_HEADER` | off | A header your host's edge sets to the visitor's real IP, which visitors can't fake. On Render (which sits behind Cloudflare) use `cf-connecting-ip`; `render.yaml` already does. When set, it decides who's who for bans. |
+| `TRUST_PROXY` | `0` | Used when `CLIENT_IP_HEADER` isn't set or is missing: how many proxies sit in front of the server (e.g. `1` behind Nginx or on Railway). The server reads the visitor's IP from the address that proxy added, so faked `X-Forwarded-For` headers can't dodge bans. Don't rely on it alone on Render: there the chain differs between normal requests and WebSockets. |
 | `IP_SALT` | random each start | Set to a long random string in production so report records from different days can be matched up. |
 
 ## Putting it online (free, with GitHub + Render)
@@ -69,7 +70,7 @@ Drift needs no API keys or tokens. GitHub stores the code for free. Render runs 
 **2. Run it on Render**
 
 1. Sign up at [render.com](https://render.com) with your GitHub account.
-2. Click **New → Blueprint**, pick the `drift-chat` repository, and click **Apply**. Render reads `render.yaml` and sets everything up: the free plan, the Frankfurt region, the health check, and the `TRUST_PROXY` and `IP_SALT` settings.
+2. Click **New → Blueprint**, pick the `drift-chat` repository, and click **Apply**. Render reads `render.yaml` and sets everything up: the free plan, the Frankfurt region, the health check, and the `CLIENT_IP_HEADER`, `TRUST_PROXY` and `IP_SALT` settings.
 3. After a few minutes you get a link like `https://drift-chat.onrender.com`. Share it and chat.
 
 Every push to GitHub redeploys automatically.
@@ -80,7 +81,7 @@ Every push to GitHub redeploys automatically.
 - 750 free hours a month, enough to keep one service up all month.
 - When it sleeps or redeploys, the server's disk is wiped. That deletes `data/reports.ndjson` and resets bans. Fine for testing with friends. For a real launch, upgrade to a paid plan with a disk, or save reports to a database.
 
-Other hosts that run Node with WebSockets (Railway, Fly.io, a VPS) work too: build with `npm ci --omit=dev`, start with `npm start`, and set `TRUST_PROXY=1` and `IP_SALT`.
+Other hosts that run Node with WebSockets (Railway, Fly.io, a VPS) work too: build with `npm ci --omit=dev`, start with `npm start`, and set `TRUST_PROXY=1` (or `CLIENT_IP_HEADER` if the host has a trusted IP header) and `IP_SALT`.
 
 Everything is held in memory on one server, which is fine for a few thousand people at once. To run more than one server, move the waiting list and bans into Redis and add the Socket.IO Redis adapter.
 

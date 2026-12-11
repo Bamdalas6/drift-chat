@@ -11,7 +11,9 @@ services:
     healthCheckPath: /health
     autoDeploy: true # redeploys every time you push to GitHub
     envVars:
+      - key: CLIENT_IP_HEADER
+        value: cf-connecting-ip # Render sits behind Cloudflare, which sets this to the visitor's real IP
       - key: TRUST_PROXY
-        value: "1" # Render puts one proxy in front of the app
+        value: "1" # fallback only, if the header above is ever missing
       - key: IP_SALT
         generateValue: true # random secret, created once by Render

@@ -49,8 +49,11 @@ const LIMITS = {
 const REPORT_REASONS = new Set(['harassment', 'sexual', 'hate', 'spam', 'minor', 'other']);
 
 function createApp({
-  // How many proxies sit in front of the server (1 on Render, Railway or behind Nginx; 0 when run directly).
+  // How many proxies sit in front of the server (1 on Railway or behind Nginx; 0 when run directly).
   trustProxy = Number(process.env.TRUST_PROXY) || 0,
+  // A header the host's edge sets to the visitor's IP and visitors can't fake, e.g. "cf-connecting-ip"
+  // behind Cloudflare (Render). When set and present, it wins over X-Forwarded-For.
+  clientIpHeader = (process.env.CLIENT_IP_HEADER || '').trim().toLowerCase(),
   ipSalt = process.env.IP_SALT || crypto.randomBytes(16).toString('hex'),
   dataDir = path.join(__dirname, 'data'),
   limits = {},
@@ -92,11 +95,20 @@ function createApp({
   const getSocket = (id) => io.of('/').sockets.get(id);
 
   /**
-   * The visitor's real IP. Each proxy appends the address it saw to X-Forwarded-For, so with N
-   * trusted proxies the real client is N entries from the right. Entries further left were sent
-   * by the visitor and can be faked, so they're ignored (otherwise bans could be dodged).
+   * The visitor's real IP.
+   * 1. A trusted edge header (CLIENT_IP_HEADER), when the host provides one. On Render this is
+   *    Cloudflare's cf-connecting-ip: the X-Forwarded-For chain there differs between normal
+   *    requests and WebSockets, so no single hop count is right for both.
+   * 2. Otherwise X-Forwarded-For: each proxy appends the address it saw, so with N trusted proxies
+   *    the real client is N entries from the right. Entries further left were sent by the visitor
+   *    and can be faked, so they're ignored (otherwise bans could be dodged).
    */
   function ipFrom(headers, address) {
+    if (clientIpHeader) {
+      const value = headers[clientIpHeader];
+      const ip = typeof value === 'string' ? value.split(',')[0].trim() : '';
+      if (/^[0-9a-fA-F:.]{3,45}$/.test(ip)) return ip;
+    }
     if (proxyHops) {
       const fwd = headers['x-forwarded-for'];
       const list = typeof fwd === 'string' ? fwd.split(',').map((s) => s.trim()).filter(Boolean) : [];

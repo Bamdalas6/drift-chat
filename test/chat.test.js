@@ -14,18 +14,18 @@ let dataDir;
 const clients = [];
 
 /** Each test gets a fresh server. `ips` lets a test pretend clients are on different networks. */
-async function start(limits = {}) {
+async function start(limits = {}, options = {}) {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'drift-'));
-  ({ server } = createApp({ trustProxy: true, ipSalt: 'test', dataDir, limits }));
+  ({ server } = createApp({ trustProxy: true, ipSalt: 'test', dataDir, limits, ...options }));
   await new Promise((resolve) => server.listen(0, resolve));
   url = `http://localhost:${server.address().port}`;
 }
 
-function client(ip = '10.0.0.1') {
+function client(ip = '10.0.0.1', headers = { 'x-forwarded-for': ip }) {
   const socket = connect(url, {
     transports: ['websocket'],
     forceNew: true,
-    extraHeaders: { 'x-forwarded-for': ip },
+    extraHeaders: headers,
   });
   clients.push(socket);
   return new Promise((resolve) => socket.on('connect', () => resolve(socket)));
@@ -237,7 +237,7 @@ test('reporting ends the chat, saves the report and blocks a rematch', async () 
 
 test('three reports from different people ban the reported connection', async () => {
   const bad = await client('10.0.0.66');
-  const reporters = await Promise.all(['10.0.0.1', '10.0.0.2', '10.0.0.3'].map(client));
+  const reporters = await Promise.all(['10.0.0.1', '10.0.0.2', '10.0.0.3'].map((ip) => client(ip)));
 
   let banned;
   for (const [i, reporter] of reporters.entries()) {
@@ -261,4 +261,37 @@ test('three reports from different people ban the reported connection', async ()
   });
   clients.push(spoofed);
   await once(spoofed, 'banned');
+});
+
+test('behind Cloudflare, the trusted edge header identifies people, not X-Forwarded-For', async () => {
+  clients.splice(0).forEach((s) => s.disconnect());
+  await new Promise((resolve) => server.close(resolve));
+  await start({}, { clientIpHeader: 'cf-connecting-ip', trustProxy: 1 });
+
+  // Everyone arrives through the same internal proxy address, as on Render; only the header differs.
+  const via = (ip) => ({ 'cf-connecting-ip': ip, 'x-forwarded-for': `${ip}, 162.158.0.1, 10.193.0.1` });
+  const bad = await client(undefined, via('198.51.100.66'));
+  const reporters = await Promise.all(['198.51.100.1', '198.51.100.2', '198.51.100.3'].map((ip) => client(undefined, via(ip))));
+
+  let banned;
+  for (const [i, reporter] of reporters.entries()) {
+    if (i === reporters.length - 1) banned = once(bad, 'banned');
+    await pairUp(reporter, bad);
+    await reporter.emitWithAck('report', { reason: 'spam' });
+    reporter.emit('leave');
+  }
+  await banned;
+
+  // A different address in X-Forwarded-For doesn't help: the header decides.
+  const again = connect(url, {
+    transports: ['websocket'],
+    forceNew: true,
+    extraHeaders: { 'cf-connecting-ip': '198.51.100.66', 'x-forwarded-for': '203.0.113.5' },
+  });
+  clients.push(again);
+  await once(again, 'banned');
+
+  // And someone else on the same internal proxy address is not affected.
+  const bystander = await client(undefined, via('198.51.100.7'));
+  await nothing(bystander, 'banned', 400);
 });
